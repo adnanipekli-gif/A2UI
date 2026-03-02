@@ -47,3 +47,16 @@ Here are some additional things to keep in mind during the process:
 
 - **Test your changes.** Before you submit a pull request, make sure that your changes work as expected.
 - **Be patient.** It may take some time for your pull request to be reviewed and merged.
+
+## Documentation checks
+
+If your pull request changes documentation or MkDocs configuration, run the docs build locally before submitting:
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -r requirements-docs.txt
+python -m mkdocs build
+```
+
+If your environment needs additional debugging output, run without quiet mode (`-q`) so dependency and build errors are visible.
+If dependency downloads are blocked in corporate networks, use an internal PyPI mirror/artifact proxy in CI and local environments.
