@@ -1252,6 +1252,93 @@ describe("A2uiMessageProcessor", () => {
     });
   });
 
+  describe("Checkbox change handling", () => {
+    it("should send checked state as boolean to processor on input", async () => {
+      // Minimal DOM shims to import and instantiate the Lit component in node:test.
+      const oldHTMLElement = globalThis.HTMLElement;
+      const oldHTMLInputElement = globalThis.HTMLInputElement;
+      const oldCustomElements = globalThis.customElements;
+
+      class TestHTMLElement {}
+      class TestHTMLInputElement extends TestHTMLElement {
+        checked = false;
+        value = "";
+      }
+
+      const registry = new Map<string, CustomElementConstructor>();
+      const customElementsShim = {
+        define(name: string, ctor: CustomElementConstructor) {
+          registry.set(name, ctor);
+        },
+        get(name: string) {
+          return registry.get(name);
+        },
+      };
+
+      // @ts-expect-error Test shim assignment.
+      globalThis.HTMLElement = TestHTMLElement;
+      // @ts-expect-error Test shim assignment.
+      globalThis.HTMLInputElement = TestHTMLInputElement;
+      // @ts-expect-error Test shim assignment.
+      globalThis.customElements = customElementsShim;
+
+      try {
+        const { Checkbox } = await import("./ui/checkbox.js");
+        const checkbox = new Checkbox();
+
+        const calls: unknown[][] = [];
+        checkbox.value = { path: "/form/isChecked" } as v0_8.Primitives.BooleanValue;
+        checkbox.component = { dataContextPath: "/" } as v0_8.Types.AnyComponentNode;
+        checkbox.surfaceId = "@default";
+        checkbox.theme = {
+          components: {
+            CheckBox: { container: {}, element: {}, label: {} },
+          },
+          additionalStyles: {},
+        } as any;
+        checkbox.processor = {
+          getData() {
+            return false;
+          },
+          setData(...args: unknown[]) {
+            calls.push(args);
+          },
+        } as any;
+
+        const template = checkbox.render() as unknown as {
+          strings?: readonly string[];
+          values?: unknown[];
+        };
+        const templateText = (template.strings ?? []).join("");
+        assert.match(templateText, /\.checked=/);
+        assert.doesNotMatch(templateText, /\.value=/);
+
+        const inputHandler = (template.values ?? []).find(
+          (value): value is (evt: Event) => void => typeof value === "function"
+        );
+
+        assert.ok(inputHandler, "Expected checkbox @input handler in template values");
+
+        const fakeInput = new TestHTMLInputElement();
+        fakeInput.checked = true;
+        fakeInput.value = "on";
+
+        inputHandler({ target: fakeInput } as unknown as Event);
+
+        assert.strictEqual(calls.length, 1);
+        assert.strictEqual(calls[0][1], "/form/isChecked");
+        assert.strictEqual(calls[0][2], true);
+        assert.strictEqual(typeof calls[0][2], "boolean");
+        assert.notStrictEqual(calls[0][2], "on");
+      } finally {
+        // Restore globals after test.
+        globalThis.HTMLElement = oldHTMLElement;
+        globalThis.HTMLInputElement = oldHTMLInputElement;
+        globalThis.customElements = oldCustomElements;
+      }
+    });
+  });
+
   describe("Multi-Surface Interaction", () => {
     it("should keep data and components for different surfaces separate", () => {
       processor.processMessages([
